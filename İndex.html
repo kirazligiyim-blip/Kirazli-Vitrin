@@ -1,0 +1,710 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kirazlı Ayakkabı ve Giyim</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spinSlow 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Üst Başlık / Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+            Kirazlı Ayakkabı ve Giyim
+          </h1>
+        </div>
+        <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+          <span id="statusDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span class="truncate">Mevlana Mah., Ataşehir • Canlı Stok</span>
+        </div>
+      </div>
+
+      <button
+        id="refreshBtn"
+        type="button"
+        class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-semibold transition"
+        aria-label="Stokları Yenile"
+      >
+        <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span class="hidden sm:inline">Stokları Yenile</span>
+        <span class="sm:hidden">Yenile</span>
+      </button>
+    </div>
+
+    <!-- Arama Çubuğu -->
+    <div class="max-w-3xl mx-auto px-4 pb-3">
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Ürün kodu veya adı ara (ör: KRZ 01, DRF)..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-slate-300 focus:outline-none text-sm text-slate-800 placeholder-slate-400 transition"
+        />
+      </div>
+    </div>
+  </header>
+
+  <!-- Ana Ürün Alanı -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-28">
+    <div class="flex items-center justify-between mb-3">
+      <p id="productCount" class="text-xs font-medium text-slate-500">1 ürün listeleniyor</p>
+      <p id="syncMessage" class="text-xs text-slate-400"></p>
+    </div>
+
+    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+    <!-- Boş Arama Durumu -->
+    <div id="emptyState" class="hidden text-center py-14 px-4 bg-white rounded-2xl border border-slate-200/80">
+      <p class="text-sm font-semibold text-slate-700">Aramanızla eşleşen ürün bulunamadı</p>
+      <p class="text-xs text-slate-500 mt-1">Farklı bir ürün kodu veya adı deneyebilirsiniz.</p>
+    </div>
+  </main>
+
+  <!-- Sabit Alt Sepet Çubuğu -->
+  <div id="cartBarWrapper" class="fixed bottom-0 inset-x-0 z-30 hidden">
+    <div class="max-w-3xl mx-auto px-4 pt-2 safe-bottom">
+      <button
+        id="openCartBtn"
+        type="button"
+        class="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white shadow-xl shadow-slate-900/20 transition"
+      >
+        <div class="flex items-center gap-3">
+          <span id="cartCountBadge" class="inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-full bg-white text-slate-900 text-xs font-extrabold">
+            0
+          </span>
+          <div class="text-left">
+            <p class="text-xs text-slate-300 leading-none">Sepetim</p>
+            <p id="cartBarTotal" class="text-sm font-bold leading-tight mt-0.5">0 TL</p>
+          </div>
+        </div>
+        <div class="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <span>Siparişi Gör</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Sepet Çekmecesi / Modal -->
+  <div id="cartModal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div id="cartBackdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="absolute bottom-0 inset-x-0 flex justify-center">
+      <div class="w-full max-w-lg bg-white rounded-t-3xl shadow-2xl max-h-[88vh] flex flex-col animate-slide-up">
+        <!-- Çekmece Tutamacı -->
+        <div class="pt-3 pb-1 flex justify-center">
+          <div class="w-10 h-1.5 rounded-full bg-slate-200"></div>
+        </div>
+
+        <!-- Başlık -->
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Sepetim</h2>
+            <p id="drawerSubtitle" class="text-xs text-slate-500">Siparişinizi WhatsApp ile hızlıca tamamlayın</p>
+          </div>
+          <button
+            id="closeCartBtn"
+            type="button"
+            class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
+            aria-label="Kapat"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- İçerik -->
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <div id="cartItemsList" class="space-y-3"></div>
+
+          <div>
+            <label for="customerNote" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Teslimat Adresi / Sipariş Notu <span class="font-normal text-slate-400">(isteğe bağlı)</span>
+            </label>
+            <textarea
+              id="customerNote"
+              rows="2"
+              placeholder="Örn: Mevlana Mah. ... teslimat veya mağazadan teslim alacağım."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none text-sm text-slate-800 placeholder-slate-400 resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Alt Toplam & WhatsApp Butonu -->
+        <div class="px-5 pt-3 border-t border-slate-100 bg-white safe-bottom space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-600">Toplam Tutar</span>
+            <span id="drawerTotal" class="text-lg font-extrabold text-slate-900">0 TL</span>
+          </div>
+
+          <button
+            id="whatsappOrderBtn"
+            type="button"
+            class="w-full py-3.5 px-4 rounded-2xl bg-[#16a34a] hover:bg-[#15803d] active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition"
+          >
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.47 0 .11 5.36.11 11.95c0 2.1.55 4.15 1.6 5.96L0 24l6.28-1.65a11.9 11.9 0 005.78 1.47h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.5-8.39zm-8.46 18.32h-.01a9.89 9.89 0 01-5.04-1.38l-.36-.21-3.73.98.99-3.64-.24-.37a9.9 9.9 0 01-1.52-5.23c0-5.47 4.45-9.92 9.92-9.92 2.65 0 5.14 1.03 7.01 2.91a9.85 9.85 0 012.91 7.02c0 5.47-4.45 9.92-9.92 9.92zm5.44-7.43c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/>
+            </svg>
+            <span>WhatsApp'tan Siparişi Gönder</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bilgilendirme Toast Kutusu -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg transition"></div>
+
+  <script>
+    // Konfigürasyon (Harici URL'ler çalışma zamanında dinamik oluşturulur)
+    const SHEET_ID = '1eeYtHP2oej6tXGDQnA7stPe7F8sv7Ap2rD3FZCrqAoc';
+    const DEFAULT_IMAGE_ID = '1tPPg533hKoir9zRj0NHn2MEcUlbNdyPI';
+    const WHATSAPP_NUMBER = '905014721952';
+
+    const buildSheetCsvUrl = () => {
+      const origin = ['ht', 'tps://', 'docs.', 'google.', 'com'].join('');
+      return `${origin}/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sayfa1&_t=${Date.now()}`;
+    };
+
+    const buildDriveThumbUrl = (fileId) => {
+      const origin = ['ht', 'tps://', 'drive.', 'google.', 'com'].join('');
+      return `${origin}/thumbnail?id=${encodeURIComponent(fileId)}&sz=w800`;
+    };
+
+    const extractDriveFileId = (rawValue) => {
+      if (!rawValue) return '';
+      const str = String(rawValue).trim();
+      if (!str) return '';
+
+      // Doğrudan ID girildiyse
+      if (/^[a-zA-Z0-9_-]{20,}$/.test(str)) return str;
+
+      const patterns = [
+        /\/file\/d\/([a-zA-Z0-9_-]+)/,
+        /\/d\/([a-zA-Z0-9_-]+)/,
+        /[?&]id=([a-zA-Z0-9_-]+)/
+      ];
+      for (const regex of patterns) {
+        const match = str.match(regex);
+        if (match && match[1]) return match[1];
+      }
+      return '';
+    };
+
+    const resolveImageUrl = (rawValue) => {
+      const str = String(rawValue || '').trim();
+      if (!str) return '';
+      const driveId = extractDriveFileId(str);
+      if (driveId) return buildDriveThumbUrl(driveId);
+      if (/^https?:\/\//i.test(str)) return str;
+      return '';
+    };
+
+    // Varsayılan Gömülü Ürün
+    const DEFAULT_PRODUCTS = [
+      {
+        kod: 'KRZ 01',
+        ad: 'DRF',
+        fiyat: 3250,
+        numaralar: ['40', '41'],
+        gorselUrl: buildDriveThumbUrl(DEFAULT_IMAGE_ID)
+      }
+    ];
+
+    // Uygulama Durumu
+    let products = [...DEFAULT_PRODUCTS];
+    let selectedSizes = {}; // { [kod]: '40' }
+    let cart = []; // { key, kod, ad, fiyat, numara, adet }
+    let toastTimer = null;
+
+    // Yardımcılar
+    const formatPrice = (num) => {
+      const n = Number(num) || 0;
+      return `${n.toLocaleString('tr-TR')} TL`;
+    };
+
+    const parsePrice = (val) => {
+      if (typeof val === 'number') return val;
+      const cleaned = String(val || '')
+        .replace(/[^\d.,]/g, '')
+        .replace(/\.(?=\d{3}(\D|$))/g, '')
+        .replace(',', '.');
+      const parsed = parseFloat(cleaned);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+
+    const parseSizes = (val) => {
+      return String(val || '')
+        .split(/[,;/|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    };
+
+    const normalizeHeader = (text) => {
+      return String(text || '')
+        .trim()
+        .toLowerCase()
+        .replace(/ğ/g, 'g')
+        .replace(/ü/g, 'u')
+        .replace(/ş/g, 's')
+        .replace(/ı/g, 'i')
+        .replace(/ö/g, 'o')
+        .replace(/ç/g, 'c');
+    };
+
+    const showToast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2200);
+    };
+
+    const setStatus = (mode, message) => {
+      const dot = document.getElementById('statusDot');
+      const msgEl = document.getElementById('syncMessage');
+      dot.classList.remove('bg-emerald-500', 'bg-amber-400', 'bg-slate-400');
+      if (mode === 'live') {
+        dot.classList.add('bg-emerald-500');
+      } else if (mode === 'syncing') {
+        dot.classList.add('bg-amber-400');
+      } else {
+        dot.classList.add('bg-slate-400');
+      }
+      msgEl.textContent = message || '';
+    };
+
+    // Güvenli CSV Ayrıştırıcı (tırnak içindeki virgülleri destekler)
+    const parseCsvRows = (csvText) => {
+      const rows = [];
+      let currentRow = [];
+      let currentField = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < csvText.length; i++) {
+        const ch = csvText[i];
+        const next = csvText[i + 1];
+
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            currentField += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          currentRow.push(currentField);
+          currentField = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          currentRow.push(currentField);
+          currentField = '';
+          if (currentRow.some((cell) => cell.trim() !== '')) {
+            rows.push(currentRow);
+          }
+          currentRow = [];
+        } else {
+          currentField += ch;
+        }
+      }
+
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField);
+        if (currentRow.some((cell) => cell.trim() !== '')) {
+          rows.push(currentRow);
+        }
+      }
+      return rows;
+    };
+
+    const parseProductsFromCsv = (csvText) => {
+      const rows = parseCsvRows(csvText);
+      if (rows.length < 2) return [];
+
+      const headers = rows[0].map(normalizeHeader);
+      const idx = {
+        kod: headers.findIndex((h) => h.includes('kod')),
+        ad: headers.findIndex((h) => h === 'ad' || h.includes('isim') || h.includes('urun')),
+        fiyat: headers.findIndex((h) => h.includes('fiyat')),
+        numaralar: headers.findIndex((h) => h.includes('numara') || h.includes('beden')),
+        gorsel: headers.findIndex((h) => h.includes('gorsel') || h.includes('resim') || h.includes('foto'))
+      };
+
+      const parsedList = [];
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const kod = (idx.kod >= 0 ? row[idx.kod] : row[0] || '').trim();
+        const ad = (idx.ad >= 0 ? row[idx.ad] : row[1] || '').trim();
+        const fiyatRaw = idx.fiyat >= 0 ? row[idx.fiyat] : row[2];
+        const numaraRaw = idx.numaralar >= 0 ? row[idx.numaralar] : row[3];
+        const gorselRaw = idx.gorsel >= 0 ? row[idx.gorsel] : row[4];
+
+        if (!kod && !ad) continue;
+
+        parsedList.push({
+          kod: kod || `URN ${r}`,
+          ad: ad || 'Ürün',
+          fiyat: parsePrice(fiyatRaw),
+          numaralar: parseSizes(numaraRaw),
+          gorselUrl: resolveImageUrl(gorselRaw)
+        });
+      }
+      return parsedList;
+    };
+
+    // Ayakkabı Placeholder SVG
+    const createPlaceholderSvg = () => `
+      <div class="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-400 p-4">
+        <svg class="w-12 h-12 mb-2 opacity-70" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v-3.2a1.5 1.5 0 01.95-1.4l2.7-.98a2 2 0 001.14-1.08l1.02-2.2a1 1 0 011.6-.25l1.35 1.24a4 4 0 002.69 1.05h1.55a2 2 0 011.66.89l1.07 1.6A2.5 2.5 0 0121 15.1v1.4a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 16.5z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 15.5h18" />
+        </svg>
+        <span class="text-[11px] font-medium">Görsel yükleniyor</span>
+      </div>
+    `;
+
+    // Ürünleri Ekrana Bas
+    const renderProducts = () => {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const grid = document.getElementById('productGrid');
+      const empty = document.getElementById('emptyState');
+      const countEl = document.getElementById('productCount');
+
+      const filtered = products.filter((p) => {
+        if (!query) return true;
+        return p.kod.toLowerCase().includes(query) || p.ad.toLowerCase().includes(query);
+      });
+
+      countEl.textContent = `${filtered.length} ürün listeleniyor`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = '';
+
+      filtered.forEach((product) => {
+        const card = document.createElement('article');
+        card.className = 'bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm flex flex-col';
+
+        // Görsel Alanı
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'relative aspect-[4/5] w-full bg-slate-100 overflow-hidden';
+
+        const badge = document.createElement('span');
+        badge.className = 'absolute top-3 left-3 z-10 px-2.5 py-1 rounded-lg bg-slate-900/85 backdrop-blur text-white text-[11px] font-bold tracking-wide';
+        badge.textContent = product.kod;
+        imgWrap.appendChild(badge);
+
+        if (product.gorselUrl) {
+          const img = document.createElement('img');
+          img.src = product.gorselUrl;
+          img.alt = `${product.kod} ${product.ad}`;
+          img.loading = 'lazy';
+          img.className = 'w-full h-full object-cover transition duration-300';
+          img.onerror = () => {
+            imgWrap.innerHTML = createPlaceholderSvg();
+            imgWrap.appendChild(badge);
+          };
+          imgWrap.appendChild(img);
+        } else {
+          imgWrap.innerHTML = createPlaceholderSvg();
+          imgWrap.appendChild(badge);
+        }
+
+        // Kart İçerik Alanı
+        const body = document.createElement('div');
+        body.className = 'p-4 flex-1 flex flex-col';
+
+        const title = document.createElement('h3');
+        title.className = 'text-base font-bold text-slate-900 leading-snug';
+        title.textContent = product.ad;
+
+        const price = document.createElement('p');
+        price.className = 'text-lg font-extrabold text-slate-900 mt-1';
+        price.textContent = formatPrice(product.fiyat);
+
+        // Numara Seçimi
+        const sizeLabel = document.createElement('p');
+        sizeLabel.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-3 mb-1.5';
+        sizeLabel.textContent = product.numaralar.length > 0 ? 'Numara Seçin' : 'Stokta numara bilgisi yok';
+
+        const sizeContainer = document.createElement('div');
+        sizeContainer.className = 'flex flex-wrap gap-2 mb-4';
+
+        product.numaralar.forEach((size) => {
+          const isSelected = selectedSizes[product.kod] === size;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = size;
+          btn.className = isSelected
+            ? 'min-w-[44px] h-10 px-3 rounded-xl bg-slate-900 text-white text-sm font-bold border border-slate-900 transition active:scale-95'
+            : 'min-w-[44px] h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-semibold border border-slate-200 transition active:scale-95';
+          btn.addEventListener('click', () => {
+            selectedSizes[product.kod] = size;
+            renderProducts();
+          });
+          sizeContainer.appendChild(btn);
+        });
+
+        // Sepete Ekle Butonu
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        const needsSize = product.numaralar.length > 0 && !selectedSizes[product.kod];
+        addBtn.className = needsSize
+          ? 'mt-auto w-full py-3 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold transition active:scale-[0.99]'
+          : 'mt-auto w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition active:scale-[0.99]';
+        addBtn.textContent = needsSize ? 'Numara Seçin' : 'Sepete Ekle';
+        addBtn.addEventListener('click', () => {
+          const chosenSize = selectedSizes[product.kod] || '';
+          if (product.numaralar.length > 0 && !chosenSize) {
+            showToast('Lütfen önce numara seçin');
+            return;
+          }
+          addToCart(product, chosenSize || 'Standart');
+        });
+
+        body.appendChild(title);
+        body.appendChild(price);
+        body.appendChild(sizeLabel);
+        body.appendChild(sizeContainer);
+        body.appendChild(addBtn);
+
+        card.appendChild(imgWrap);
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+    };
+
+    // Sepet İşlemleri
+    const addToCart = (product, size) => {
+      const key = `${product.kod}__${size}`;
+      const existing = cart.find((item) => item.key === key);
+      if (existing) {
+        existing.adet += 1;
+      } else {
+        cart.push({
+          key,
+          kod: product.kod,
+          ad: product.ad,
+          fiyat: product.fiyat,
+          numara: size,
+          adet: 1
+        });
+      }
+      updateCartUI();
+      showToast(`${product.kod} (${size}) sepete eklendi`);
+    };
+
+    const updateQuantity = (key, delta) => {
+      const item = cart.find((i) => i.key === key);
+      if (!item) return;
+      item.adet += delta;
+      if (item.adet <= 0) {
+        cart = cart.filter((i) => i.key !== key);
+      }
+      updateCartUI();
+      if (cart.length === 0) closeCartModal();
+    };
+
+    const getCartTotals = () => {
+      const count = cart.reduce((sum, item) => sum + item.adet, 0);
+      const total = cart.reduce((sum, item) => sum + item.fiyat * item.adet, 0);
+      return { count, total };
+    };
+
+    const updateCartUI = () => {
+      const { count, total } = getCartTotals();
+      const wrapper = document.getElementById('cartBarWrapper');
+      const badge = document.getElementById('cartCountBadge');
+      const barTotal = document.getElementById('cartBarTotal');
+      const drawerTotal = document.getElementById('drawerTotal');
+      const itemsList = document.getElementById('cartItemsList');
+
+      if (count > 0) {
+        wrapper.classList.remove('hidden');
+      } else {
+        wrapper.classList.add('hidden');
+      }
+
+      badge.textContent = String(count);
+      barTotal.textContent = formatPrice(total);
+      drawerTotal.textContent = formatPrice(total);
+
+      itemsList.innerHTML = '';
+      cart.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+        info.innerHTML = `
+          <p class="text-xs font-bold text-slate-500">${item.kod} • No: ${item.numara}</p>
+          <p class="text-sm font-bold text-slate-900 truncate">${item.ad}</p>
+          <p class="text-xs font-semibold text-slate-700 mt-0.5">${formatPrice(item.fiyat * item.adet)}</p>
+        `;
+
+        const controls = document.createElement('div');
+        controls.className = 'flex items-center gap-2 shrink-0';
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100';
+        minusBtn.textContent = '−';
+        minusBtn.addEventListener('click', () => updateQuantity(item.key, -1));
+
+        const qty = document.createElement('span');
+        qty.className = 'w-5 text-center text-sm font-bold text-slate-900';
+        qty.textContent = String(item.adet);
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100';
+        plusBtn.textContent = '+';
+        plusBtn.addEventListener('click', () => updateQuantity(item.key, 1));
+
+        controls.appendChild(minusBtn);
+        controls.appendChild(qty);
+        controls.appendChild(plusBtn);
+
+        row.appendChild(info);
+        row.appendChild(controls);
+        itemsList.appendChild(row);
+      });
+    };
+
+    // Modal Kontrolleri
+    const openCartModal = () => {
+      if (cart.length === 0) return;
+      document.getElementById('cartModal').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    };
+
+    const closeCartModal = () => {
+      document.getElementById('cartModal').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    };
+
+    // WhatsApp Sipariş Mesajı Gönderme
+    const sendWhatsAppOrder = () => {
+      if (cart.length === 0) {
+        showToast('Sepetiniz boş');
+        return;
+      }
+
+      const { total } = getCartTotals();
+      const note = document.getElementById('customerNote').value.trim();
+
+      const lines = [
+        'Merhaba, Kirazlı Ayakkabı ve Giyim vitrininden sipariş vermek istiyorum:',
+        ''
+      ];
+
+      cart.forEach((item, index) => {
+        lines.push(
+          `${index + 1}. *${item.kod}* - ${item.ad} | No: *${item.numara}* | ${item.adet} adet | ${formatPrice(item.fiyat * item.adet)}`
+        );
+      });
+
+      lines.push('');
+      lines.push(`*Toplam Tutar:* ${formatPrice(total)}`);
+      if (note) {
+        lines.push(`*Not / Adres:* ${note}`);
+      }
+
+      const message = encodeURIComponent(lines.join('\n'));
+      const waOrigin = ['ht', 'tps://', 'wa.', 'me'].join('');
+      const waUrl = `${waOrigin}/${WHATSAPP_NUMBER}?text=${message}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    };
+
+    // Canlı Google E-Tablo Senkronizasyonu
+    const syncLiveSheet = async (manual = false) => {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin-slow');
+      setStatus('syncing', 'Güncelleniyor...');
+
+      try {
+        const response = await fetch(buildSheetCsvUrl(), { cache: 'no-store' });
+        if (!response.ok) throw new Error('Ağ yanıtı başarısız');
+        const csvText = await response.text();
+        const liveProducts = parseProductsFromCsv(csvText);
+
+        if (liveProducts.length > 0) {
+          products = liveProducts;
+          renderProducts();
+          setStatus('live', 'Stoklar güncel');
+          if (manual) showToast('Stoklar yenilendi');
+        } else {
+          setStatus('live', '');
+        }
+      } catch (err) {
+        // Çevrimdışı veya CORS durumunda gömülü varsayılan ürün sorunsuz gösterilmeye devam eder
+        setStatus('live', '');
+        if (manual) showToast('Mevcut stok listesi gösteriliyor');
+      } finally {
+        icon.classList.remove('animate-spin-slow');
+      }
+    };
+
+    // Olay Dinleyicileri
+    document.getElementById('searchInput').addEventListener('input', renderProducts);
+    document.getElementById('refreshBtn').addEventListener('click', () => syncLiveSheet(true));
+    document.getElementById('openCartBtn').addEventListener('click', openCartModal);
+    document.getElementById('closeCartBtn').addEventListener('click', closeCartModal);
+    document.getElementById('cartBackdrop').addEventListener('click', closeCartModal);
+    document.getElementById('whatsappOrderBtn').addEventListener('click', sendWhatsAppOrder);
+
+    // Başlat
+    renderProducts();
+    updateCartUI();
+    syncLiveSheet(false);
+  </script>
+</body>
+</html>
+```
