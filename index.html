@@ -94,7 +94,11 @@
   </header>
 
   <!-- Ana Ürün Alanı -->
-  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-28">
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-3 pb-28">
+    <p class="text-[11px] text-slate-500 bg-white border border-slate-200/70 rounded-xl px-3 py-2 mb-3">
+      Kışlık, bot ve çizme modelleri kendi kategorilerindedir; 45+ özel kalıplar <span class="font-semibold text-slate-700">Battal</span> sekmesindedir. Renkleri yatay kaydırarak inceleyebilirsiniz.
+    </p>
+
     <div class="flex items-center justify-between mb-3">
       <p id="productCount" class="text-xs font-medium text-slate-500">1 ürün listeleniyor</p>
       <p id="syncMessage" class="text-xs text-slate-400"></p>
@@ -213,7 +217,8 @@
       'Unisex',
       'Çocuk',
       'Anne Ayakkabısı',
-      'Dede Ayakkabısı'
+      'Dede Ayakkabısı',
+      'Battal'
     ];
 
     const buildSheetCsvUrl = () => {
@@ -268,6 +273,7 @@
     const formatCategory = (raw) => {
       const n = normalizeText(raw);
       if (!n) return '';
+      if (n.includes('battal')) return 'Battal';
       if (n.includes('dede')) return 'Dede Ayakkabısı';
       if (n.includes('anne') || n.includes('yasli')) return 'Anne Ayakkabısı';
       if (n.includes('unisex')) return 'Unisex';
@@ -394,9 +400,9 @@
       const extraCols = [2, 3, 4, 5, 6].map((n) => {
         const base = 7 + (n - 2) * 3;
         return {
-          num: findCol((h) => h.includes('numara') && h.endsWith(String(n)), base),
-          img: findCol((h) => (h.includes('gorsel') || h.includes('resim')) && h.endsWith(String(n)), base + 1),
-          renk: findCol((h) => h.includes('renk') && h.endsWith(String(n)), base + 2)
+          num: findCol((h) => h.includes('numara') && new RegExp(`(^|\\s)${n}$`).test(h), base),
+          img: findCol((h) => (h.includes('gorsel') || h.includes('resim')) && new RegExp(`(^|\\s)${n}$`).test(h), base + 1),
+          renk: findCol((h) => h.includes('renk') && new RegExp(`(^|\\s)${n}$`).test(h), base + 2)
         };
       });
 
@@ -566,24 +572,35 @@
         body.appendChild(title);
         body.appendChild(price);
 
-        // Renk Seçimi (Yan yana butonlar)
+        // Yatay Kayan Renk Şeridi (Sayfa şişmeden çoklu renk seçimi)
         if (product.variants.length > 0) {
+          const colorHeader = document.createElement('div');
+          colorHeader.className = 'flex items-center justify-between gap-2 mt-3 mb-1.5';
+
           const colorLabel = document.createElement('p');
-          colorLabel.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-3 mb-1.5';
+          colorLabel.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wide';
           colorLabel.textContent = `Renk: ${activeVariant.renk}`;
-          body.appendChild(colorLabel);
+          colorHeader.appendChild(colorLabel);
+
+          if (product.variants.length > 1) {
+            const countTag = document.createElement('span');
+            countTag.className = 'text-[11px] font-semibold text-slate-400';
+            countTag.textContent = `${product.variants.length} renk`;
+            colorHeader.appendChild(countTag);
+          }
+          body.appendChild(colorHeader);
 
           if (product.variants.length > 1) {
             const colorRow = document.createElement('div');
-            colorRow.className = 'flex flex-wrap gap-1.5 mb-1';
+            colorRow.className = 'flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1';
             product.variants.forEach((v, idx) => {
               const isSelected = idx === vIndex;
               const cBtn = document.createElement('button');
               cBtn.type = 'button';
               cBtn.textContent = v.renk;
               cBtn.className = isSelected
-                ? 'px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold border border-slate-900 transition'
-                : 'px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200 transition';
+                ? 'shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold border border-slate-900 transition'
+                : 'shrink-0 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200 transition';
               cBtn.addEventListener('click', () => {
                 selectedVariants[product.kod] = idx;
                 delete selectedSizes[product.kod];
