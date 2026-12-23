@@ -29,7 +29,7 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(255,255,255,0.96);
+      background: rgba(255,255,255,0.97);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--line);
       padding: 12px 14px 10px;
@@ -39,7 +39,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      max-width: 1240px;
+      max-width: 1280px;
       margin: 0 auto 10px;
     }
     .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.2px; }
@@ -60,7 +60,7 @@
       gap: 8px;
       overflow-x: auto;
       scrollbar-width: none;
-      max-width: 1240px;
+      max-width: 1280px;
       margin: 0 auto;
       padding-bottom: 4px;
       -webkit-overflow-scrolling: touch;
@@ -85,14 +85,14 @@
     }
     .search {
       flex: 1;
-      min-width: 150px;
+      min-width: 160px;
       border: 1px solid var(--line);
       border-radius: 999px;
       padding: 6px 12px;
       font-size: 13px;
       background: #fff;
     }
-    main { max-width: 1240px; margin: 16px auto; padding: 0 14px; }
+    main { max-width: 1280px; margin: 16px auto; padding: 0 14px; }
     .status-msg {
       background: #fff;
       border: 1px solid var(--line);
@@ -112,31 +112,34 @@
     .group-header {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 8px;
       margin-bottom: 10px;
       border-bottom: 1px solid var(--line);
-      padding-bottom: 6px;
+      padding-bottom: 8px;
     }
     .group-title { font-weight: 700; font-size: 15px; }
     .group-meta { font-size: 12px; color: var(--muted); }
+    .group-controls { display: flex; gap: 6px; align-items: center; }
+    .nav-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
     .row-strip {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(250px, 1fr);
+      display: flex;
       gap: 12px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      scroll-snap-type: x proximity;
+      padding-bottom: 6px;
       -webkit-overflow-scrolling: touch;
     }
-    @media (min-width: 900px) {
-      .row-strip {
-        grid-auto-flow: unset;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        overflow-x: visible;
-      }
-    }
     .card {
+      flex: 0 0 265px;
+      scroll-snap-align: start;
       border: 1px solid var(--line);
       border-radius: 12px;
       padding: 10px;
@@ -145,6 +148,14 @@
       gap: 8px;
       background: var(--card);
     }
+    @media (min-width: 900px) {
+      .row-strip.compact-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+        overflow-x: visible;
+      }
+      .row-strip.compact-grid .card { flex: unset; }
+    }
     .img-box {
       position: relative;
       aspect-ratio: 4 / 3;
@@ -152,14 +163,17 @@
       border-radius: 10px;
       overflow: hidden;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       font-size: 12px;
       color: var(--muted);
       padding: 8px;
+      gap: 6px;
     }
     .img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .img-fallback a { color: var(--accent); font-weight: 600; text-decoration: underline; }
     .prod-title { font-weight: 600; font-size: 14px; line-height: 1.3; }
     .price { font-weight: 700; color: var(--accent); font-size: 15px; }
     .badge {
@@ -311,6 +325,10 @@
     let searchQuery = "";
     let cart = [];
 
+    const imgQueue = [];
+    let activeImgLoads = 0;
+    const MAX_CONCURRENT_IMGS = 3;
+
     const norm = (v) => String(v ?? "").trim();
     const normLower = (v) => norm(v).toLocaleLowerCase("tr");
     const escAttr = (v) => String(v ?? "")
@@ -332,26 +350,75 @@
       return "";
     }
 
-    function driveSrc(url, attempt = 0) {
-      const id = extractDriveId(url);
-      if (!id) return norm(url);
-      if (attempt === 0) return `https://drive.google.com/thumbnail?id=${id}&sz=w1000`;
-      if (attempt === 1) return `https://lh3.googleusercontent.com/d/${id}=w1000`;
-      return `https://drive.google.com/uc?export=view&id=${id}`;
+    function buildImgCandidates(rawUrl) {
+      const s = norm(rawUrl);
+      const id = extractDriveId(s);
+      if (!id) return s ? [s] : [];
+      return [
+        `https://drive.google.com/thumbnail?id=${id}&sz=w1000`,
+        `https://drive.google.com/thumbnail?id=${id}&sz=w600`,
+        `https://lh3.googleusercontent.com/d/${id}=w1000`,
+        `https://drive.google.com/uc?export=view&id=${id}`
+      ];
     }
 
-    window.handleDriveImgError = (img) => {
-      const step = Number(img.dataset.retryStep || "0");
-      const raw = decodeURIComponent(img.dataset.imgRaw || "");
-      if (step < 2) {
-        img.dataset.retryStep = String(step + 1);
-        img.src = driveSrc(raw, step + 1);
-      } else {
-        const span = document.createElement("span");
-        span.textContent = "Görsel yüklenemedi";
-        img.replaceWith(span);
+    function pumpImageQueue() {
+      while (activeImgLoads < MAX_CONCURRENT_IMGS && imgQueue.length > 0) {
+        const job = imgQueue.shift();
+        if (!job || !job.img || !job.img.isConnected) continue;
+        startImgAttempt(job.img, job.candidates, 0, job.rawUrl);
       }
-    };
+    }
+
+    function startImgAttempt(img, candidates, idx, rawUrl) {
+      if (!img.isConnected) return;
+      if (idx >= candidates.length) {
+        activeImgLoads = Math.max(0, activeImgLoads - 1);
+        const box = img.parentElement;
+        if (box) {
+          const id = extractDriveId(rawUrl);
+          const link = id ? `https://drive.google.com/file/d/${id}/view` : rawUrl;
+          box.innerHTML = `<div class="img-fallback">Görsel yüklenemedi<br><a href="${escAttr(link)}" target="_blank" rel="noopener">Drive'da Aç</a></div>`;
+        }
+        pumpImageQueue();
+        return;
+      }
+      activeImgLoads += 1;
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        activeImgLoads = Math.max(0, activeImgLoads - 1);
+        if (ok) {
+          pumpImageQueue();
+        } else {
+          startImgAttempt(img, candidates, idx + 1, rawUrl);
+        }
+      };
+      const timer = setTimeout(() => finish(false), 7000);
+      img.onload = () => {
+        if (img.naturalWidth > 0) finish(true);
+        else finish(false);
+      };
+      img.onerror = () => finish(false);
+      img.src = candidates[idx];
+    }
+
+    function enqueueImages() {
+      imgQueue.length = 0;
+      document.querySelectorAll("img[data-raw-img]").forEach((img) => {
+        const raw = decodeURIComponent(img.dataset.rawImg || "");
+        const candidates = buildImgCandidates(raw);
+        if (!candidates.length) {
+          const box = img.parentElement;
+          if (box) box.innerHTML = `<div class="img-fallback">Görsel yüklenemedi</div>`;
+          return;
+        }
+        imgQueue.push({ img, candidates, rawUrl: raw });
+      });
+      pumpImageQueue();
+    }
 
     function parsePrice(raw) {
       const s = norm(raw);
@@ -381,49 +448,77 @@
       box.style.display = "block";
     }
 
+    function rowsToItems(rows) {
+      const firstCell = normLower(rows[0]?.[0] ?? "");
+      const startIdx = firstCell === "aktif" ? 2 : 1;
+      return rows.slice(startIdx).map((r, idx) => ({
+        id: `row_${idx + startIdx + 1}`,
+        aktif: norm(r[0]),
+        mainCat: norm(r[1]),
+        subCat: norm(r[2]),
+        groupKey: norm(r[3]) || norm(r[4]) || `Grup-${idx + startIdx + 1}`,
+        name: norm(r[4]) || "Ürün",
+        colorRaw: norm(r[5]),
+        priceRaw: norm(r[6]),
+        sizeRaw: norm(r[7]),
+        stock: norm(r[8]),
+        imageRaw: norm(r[9]),
+        note: norm(r[10]),
+        order: Number(norm(r[11])) || 999999
+      }));
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === "," && !inQuotes) { row.push(cell); cell = ""; }
+        else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(cell); rows.push(row); row = []; cell = "";
+        } else { cell += ch; }
+      }
+      if (cell.length || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+
     function loadSheetJSONP() {
       return new Promise((resolve, reject) => {
         const cbName = "__gv_cb_" + Date.now();
-        let script = null;
-        let timer = null;
-        function cleanup() {
+        let script = null, timer = null;
+        const cleanup = () => {
           if (timer) clearTimeout(timer);
           delete window[cbName];
           if (script && script.parentNode) script.remove();
-        }
+        };
         window[cbName] = (resp) => {
           cleanup();
-          if (!resp || !resp.table) return reject(new Error("E-tablo verisi okunamadı."));
-          const rows = resp.table.rows || [];
-          const firstCell = normLower(rows[0]?.c?.[0]?.v ?? rows[0]?.c?.[0]?.f ?? "");
-          const startIdx = firstCell === "aktif" ? 2 : 1;
-          const dataRows = rows.slice(startIdx);
-          const items = dataRows.map((r, idx) => {
-            const c = (i) => (r && r.c && r.c[i] ? (r.c[i].f ?? r.c[i].v ?? "") : "");
-            return {
-              id: `row_${idx + startIdx + 1}`,
-              aktif: norm(c(0)),
-              mainCat: norm(c(1)),
-              subCat: norm(c(2)),
-              groupKey: norm(c(3)) || norm(c(4)) || `Grup-${idx + startIdx + 1}`,
-              name: norm(c(4)) || "Ürün",
-              colorRaw: norm(c(5)),
-              priceRaw: norm(c(6)),
-              sizeRaw: norm(c(7)),
-              stock: norm(c(8)),
-              imageRaw: norm(c(9)),
-              note: norm(c(10)),
-              order: Number(norm(c(11))) || 999999
-            };
-          });
-          resolve(items);
+          if (!resp || !resp.table) return reject(new Error("E-tablo okunamadı."));
+          const rows = (resp.table.rows || []).map((r) =>
+            Array.from({ length: 12 }, (_, i) => (r && r.c && r.c[i] ? (r.c[i].f ?? r.c[i].v ?? "") : ""))
+          );
+          resolve(rowsToItems(rows));
         };
         script = document.createElement("script");
         script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&tqx=responseHandler:${cbName}`;
-        timer = setTimeout(() => { cleanup(); reject(new Error("E-tablo bağlantısı zaman aşımına uğradı.")); }, 12000);
-        script.onerror = () => { cleanup(); reject(new Error("E-tablo erişilemedi. Paylaşım ayarını kontrol edin.")); };
+        timer = setTimeout(() => { cleanup(); reject(new Error("Zaman aşımı.")); }, 10000);
+        script.onerror = () => { cleanup(); reject(new Error("JSONP hatası.")); };
         document.body.appendChild(script);
       });
+    }
+
+    async function loadSheet() {
+      try {
+        return await loadSheetJSONP();
+      } catch (_) {
+        const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`);
+        if (!res.ok) throw new Error("E-tabloya erişilemedi.");
+        const csv = await res.text();
+        return rowsToItems(parseCSV(csv));
+      }
     }
 
     function isPublishable(item) {
@@ -438,12 +533,7 @@
         `<button type="button" class="tab ${cat === activeMain ? "active" : ""}" data-main="${escAttr(cat)}">${escAttr(cat)}</button>`
       ).join("");
       mainEl.querySelectorAll(".tab").forEach((btn) => {
-        btn.onclick = () => {
-          activeMain = btn.dataset.main;
-          activeSub = "Tümü";
-          renderTabs();
-          renderCatalog();
-        };
+        btn.onclick = () => { activeMain = btn.dataset.main; activeSub = "Tümü"; renderTabs(); renderCatalog(); };
       });
 
       const subEl = document.getElementById("subTabs");
@@ -451,23 +541,14 @@
         subEl.style.display = "none";
       } else {
         subEl.style.display = "flex";
-        const dynamicSubs = products
-          .filter((p) => normLower(p.mainCat) === normLower(activeMain))
-          .map((p) => p.subCat);
-        const base = SUB_CATS[activeMain] || ["Tümü"];
-        const merged = [...base];
-        dynamicSubs.forEach((s) => {
-          if (s && !merged.some((m) => normLower(m) === normLower(s))) merged.push(s);
-        });
+        const dynamicSubs = products.filter((p) => normLower(p.mainCat) === normLower(activeMain)).map((p) => p.subCat);
+        const merged = [...(SUB_CATS[activeMain] || ["Tümü"])];
+        dynamicSubs.forEach((s) => { if (s && !merged.some((m) => normLower(m) === normLower(s))) merged.push(s); });
         subEl.innerHTML = merged.map((sub) =>
           `<button type="button" class="subtab ${normLower(sub) === normLower(activeSub) ? "active" : ""}" data-sub="${escAttr(sub)}">${escAttr(sub)}</button>`
         ).join("");
         subEl.querySelectorAll(".subtab").forEach((btn) => {
-          btn.onclick = () => {
-            activeSub = btn.dataset.sub;
-            renderTabs();
-            renderCatalog();
-          };
+          btn.onclick = () => { activeSub = btn.dataset.sub; renderTabs(); renderCatalog(); };
         });
       }
 
@@ -477,11 +558,7 @@
         `<button type="button" class="chip ${normLower(n) === normLower(activeNote) ? "active" : ""}" data-note="${escAttr(n)}">${escAttr(n)}</button>`
       ).join("");
       noteEl.querySelectorAll(".chip").forEach((btn) => {
-        btn.onclick = () => {
-          activeNote = btn.dataset.note;
-          renderTabs();
-          renderCatalog();
-        };
+        btn.onclick = () => { activeNote = btn.dataset.note; renderTabs(); renderCatalog(); };
       });
     }
 
@@ -511,51 +588,56 @@
         return;
       }
 
-      catEl.innerHTML = [...groups.entries()].map(([gKey, items]) => {
+      catEl.innerHTML = [...groups.entries()].map(([gKey, items], gIdx) => {
         const cardsHtml = items.map((item) => {
           const price = parsePrice(item.priceRaw);
           const colors = parseOptions(item.colorRaw);
           const sizes = parseOptions(item.sizeRaw);
           const defaultColor = colors.find((c) => !c.soldOut)?.label || colors[0]?.label || "";
           const defaultSize = sizes.find((s) => !s.soldOut)?.label || "";
-
           return `
             <div class="card" data-id="${escAttr(item.id)}" data-selected-color="${escAttr(defaultColor)}" data-selected-size="${escAttr(defaultSize)}">
               <div class="img-box">
-                <img src="${escAttr(driveSrc(item.imageRaw, 0))}" alt="${escAttr(item.name)}" decoding="async"
-                  data-img-raw="${encodeURIComponent(item.imageRaw)}"
-                  onerror="handleDriveImgError(this)" />
+                <img alt="${escAttr(item.name)}" decoding="async" data-raw-img="${encodeURIComponent(item.imageRaw)}" />
               </div>
               ${item.note ? `<span class="badge">${escAttr(item.note)}</span>` : ""}
               <div class="prod-title">${escAttr(item.name)}</div>
               <div class="price">${escAttr(price.label)}</div>
-              ${colors.length ? `
-                <div class="opts" data-kind="color">
-                  ${colors.map((c) =>
-                    `<button type="button" class="opt-btn ${c.soldOut ? "sold-out" : (c.label === defaultColor ? "selected" : "")}" ${c.soldOut ? "disabled" : ""} data-val="${escAttr(c.label)}">${escAttr(c.raw)}</button>`
-                  ).join("")}
-                </div>` : ""}
-              ${sizes.length ? `
-                <div class="opts" data-kind="size">
-                  ${sizes.map((s) =>
-                    `<button type="button" class="opt-btn ${s.soldOut ? "sold-out" : (s.label === defaultSize ? "selected" : "")}" ${s.soldOut ? "disabled" : ""} data-val="${escAttr(s.label)}">${escAttr(s.raw)}</button>`
-                  ).join("")}
-                </div>` : ""}
+              ${colors.length ? `<div class="opts" data-kind="color">${colors.map((c) =>
+                `<button type="button" class="opt-btn ${c.soldOut ? "sold-out" : (c.label === defaultColor ? "selected" : "")}" ${c.soldOut ? "disabled" : ""} data-val="${escAttr(c.label)}">${escAttr(c.raw)}</button>`
+              ).join("")}</div>` : ""}
+              ${sizes.length ? `<div class="opts" data-kind="size">${sizes.map((s) =>
+                `<button type="button" class="opt-btn ${s.soldOut ? "sold-out" : (s.label === defaultSize ? "selected" : "")}" ${s.soldOut ? "disabled" : ""} data-val="${escAttr(s.label)}">${escAttr(s.raw)}</button>`
+              ).join("")}</div>` : ""}
               <button type="button" class="add-btn">Sepete Ekle</button>
             </div>
           `;
         }).join("");
 
+        const layoutClass = items.length <= 4 ? "row-strip compact-grid" : "row-strip";
         return `
-          <section class="group-block">
+          <section class="group-block" data-group-idx="${gIdx}">
             <div class="group-header">
-              <div class="group-title">${escAttr(gKey)}</div>
-              <div class="group-meta">${escAttr(items[0].mainCat)} • ${escAttr(items[0].subCat)}</div>
+              <div>
+                <div class="group-title">${escAttr(gKey)}</div>
+                <div class="group-meta">${escAttr(items[0].mainCat)} • ${escAttr(items[0].subCat)} • ${items.length} ürün</div>
+              </div>
+              <div class="group-controls">
+                <button type="button" class="nav-btn" data-dir="-1">◀</button>
+                <button type="button" class="nav-btn" data-dir="1">▶</button>
+              </div>
             </div>
-            <div class="row-strip">${cardsHtml}</div>
+            <div class="${layoutClass}">${cardsHtml}</div>
           </section>
         `;
       }).join("");
+
+      catEl.querySelectorAll(".group-block").forEach((sec) => {
+        const strip = sec.querySelector(".row-strip");
+        sec.querySelectorAll(".nav-btn").forEach((btn) => {
+          btn.onclick = () => { strip.scrollBy({ left: Number(btn.dataset.dir) * 560, behavior: "smooth" }); };
+        });
+      });
 
       catEl.querySelectorAll(".card").forEach((card) => {
         const item = products.find((p) => p.id === card.dataset.id);
@@ -576,16 +658,13 @@
           const price = parsePrice(item.priceRaw);
           addToCart({
             key: `${item.id}__${color}__${size}`,
-            name: item.name,
-            groupKey: item.groupKey,
-            color,
-            size,
-            unitPrice: price.num || 0,
-            priceLabel: price.label,
-            qty: 1
+            name: item.name, groupKey: item.groupKey, color, size,
+            unitPrice: price.num || 0, priceLabel: price.label, qty: 1
           });
         };
       });
+
+      enqueueImages();
     }
 
     function addToCart(entry) {
@@ -628,13 +707,8 @@
 
     document.getElementById("openCartBtn").onclick = () => document.getElementById("cartBackdrop").classList.add("open");
     document.getElementById("closeCartBtn").onclick = () => document.getElementById("cartBackdrop").classList.remove("open");
-    document.getElementById("cartBackdrop").onclick = (e) => {
-      if (e.target.id === "cartBackdrop") e.currentTarget.classList.remove("open");
-    };
-    document.getElementById("searchInput").oninput = (e) => {
-      searchQuery = normLower(e.target.value);
-      renderCatalog();
-    };
+    document.getElementById("cartBackdrop").onclick = (e) => { if (e.target.id === "cartBackdrop") e.currentTarget.classList.remove("open"); };
+    document.getElementById("searchInput").oninput = (e) => { searchQuery = normLower(e.target.value); renderCatalog(); };
 
     document.getElementById("sendWaBtn").onclick = () => {
       if (!cart.length) return alert("Önce sepete ürün ekleyin.");
@@ -651,7 +725,7 @@
 
     (async function init() {
       try {
-        const rawItems = await loadSheetJSONP();
+        const rawItems = await loadSheet();
         products = rawItems.filter(isPublishable);
         document.getElementById("statusBox").style.display = "none";
         renderTabs();
