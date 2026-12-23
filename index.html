@@ -1,540 +1,166 @@
 <!DOCTYPE html>
-<html lang="tr" translate="no">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
   <title>Kirazlı Ayakkabı ve Giyim — Vitrin</title>
   <style>
-    :root {
-      --bg: #f6f5f2;
-      --card: #ffffff;
-      --ink: #18181b;
-      --muted: #6b7280;
-      --accent: #111827;
-      --wa: #16a34a;
-      --border: #e5e7eb;
-      --chip: #eef2f7;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      padding-bottom: 92px;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 14px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-    .brand span { font-size: 0.78rem; color: var(--muted); }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
-    }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tab {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--ink);
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .tab.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
-    .subtabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      margin-top: 8px;
-      scrollbar-width: none;
-    }
-    .subtabs::-webkit-scrollbar { display: none; }
-    .subtab {
-      border: none;
-      background: var(--chip);
-      color: var(--ink);
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .subtab.active { background: #2563eb; color: #fff; }
-    main { max-width: 1120px; margin: 0 auto; padding: 14px; }
-    .group-section { margin-bottom: 24px; }
-    .group-title {
-      font-size: 0.98rem;
-      font-weight: 700;
-      margin: 0 0 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .group-title small { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
-    .rail {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      padding-bottom: 8px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .card {
-      flex: 0 0 245px;
-      scroll-snap-align: start;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .thumb-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      background: #f3f4f6;
-      overflow: hidden;
-    }
-    .thumb-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .badge {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      background: rgba(17, 24, 39, 0.84);
-      color: #fff;
-      font-size: 0.7rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
-    .card-body { padding: 11px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
-    .title { font-weight: 700; font-size: 0.92rem; line-height: 1.25; }
-    .meta { font-size: 0.78rem; color: var(--muted); }
-    .price { font-weight: 800; font-size: 0.98rem; color: var(--accent); }
-    .sizes { display: flex; flex-wrap: wrap; gap: 5px; }
-    .size-btn {
-      border: 1px solid var(--border);
-      background: #fff;
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-size: 0.75rem;
-      cursor: pointer;
-    }
-    .size-btn.selected {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
-    .add-btn {
-      margin-top: auto;
-      border: none;
-      background: var(--accent);
-      color: #fff;
-      padding: 9px;
-      border-radius: 10px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .cart-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      background: #fff;
-      border-top: 1px solid var(--border);
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .cart-info { font-size: 0.85rem; }
-    .cart-actions { display: flex; gap: 8px; }
-    .btn-clear {
-      border: 1px solid var(--border);
-      background: #fff;
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    .btn-wa {
-      border: none;
-      background: var(--wa);
-      color: #fff;
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .status {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    .drawer {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(0, 0, 0, 0.45);
-      display: none;
-      align-items: flex-end;
-    }
-    .drawer.open { display: flex; }
-    .drawer-panel {
-      width: 100%;
-      max-height: 75vh;
-      overflow-y: auto;
-      background: #fff;
-      border-radius: 18px 18px 0 0;
-      padding: 16px;
-    }
-    .cart-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.85rem;
-    }
+    :root { --bg:#f6f5f2; --card:#fff; --ink:#18181b; --muted:#6b7280; --accent:#111827; --border:#e5e7eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
+    header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--border); padding:14px 16px; display:flex; gap:12px; align-items:center; justify-content:space-between; }
+    h1 { margin:0; font-size:18px; }
+    .wrap { max-width:1080px; margin:0 auto; padding:18px 16px 80px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; }
+    .meta { font-size:12px; color:var(--muted); }
+    .price { font-weight:700; font-size:16px; }
+    .btn { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 12px; font-weight:600; cursor:pointer; }
+    .msg { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; line-height:1.5; }
+    .err { border-color:#fca5a5; background:#fef2f2; color:#991b1b; }
+    .sizes { display:flex; flex-wrap:wrap; gap:6px; }
+    .sz { border:1px solid var(--border); background:#fff; border-radius:8px; padding:5px 9px; font-size:12px; cursor:pointer; }
+    .sz.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .cart-bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--border); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>Kirazlı Ayakkabı ve Giyim</h1>
-      <span>Ataşehir • WhatsApp Sipariş</span>
-    </div>
-    <div class="tabs" id="mainTabs"></div>
-    <div class="subtabs" id="subTabs"></div>
+    <h1>Kirazlı Ayakkabı ve Giyim</h1>
+    <span id="status" class="meta">Yükleniyor...</span>
   </header>
-
-  <main id="app">
-    <div class="status">Ürünler yükleniyor...</div>
+  <main class="wrap">
+    <div id="box" class="msg">Ürünler yükleniyor...</div>
+    <div id="grid" class="grid" style="display:none;"></div>
   </main>
-
   <div class="cart-bar">
-    <div class="cart-info" id="cartSummary">Sepet boş</div>
-    <div class="cart-actions">
-      <button class="btn-clear" id="clearCartBtn" type="button">Temizle</button>
-      <button class="btn-wa" id="openCartBtn" type="button">WhatsApp Sepet</button>
-    </div>
+    <span id="cartInfo">Sepet: 0 ürün</span>
+    <button id="waBtn" class="btn" type="button">WhatsApp Sipariş</button>
   </div>
-
-  <div class="drawer" id="cartDrawer">
-    <div class="drawer-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong>Sepetiniz</strong>
-        <button class="btn-clear" id="closeDrawerBtn" type="button">Kapat</button>
-      </div>
-      <div id="cartItems"></div>
-      <div style="margin-top:14px;">
-        <button class="btn-wa" id="sendWaBtn" type="button" style="width:100%;">WhatsApp'ta Sipariş Gönder</button>
-      </div>
-    </div>
-  </div>
-
   <script>
     const SHEET_ID = "10cNiJzZFYmvSqlYqg1KPRiRFb4PvcSOH5yG1TrZGvGI";
     const SHEET_NAME = "ÜRÜNLER";
     const WA_PHONE = "905014721952";
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
 
-    const state = {
-      products: [],
-      mainCat: "Tümü",
-      subCat: "Tümü",
-      selectedSizes: {},
-      cart: []
-    };
+    const box = document.getElementById("box");
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const cart = [];
 
-    function normalizeText(v) {
-      return String(v ?? "").trim();
-    }
-
-    function normalizeKey(v) {
-      return normalizeText(v).toLocaleLowerCase("tr");
-    }
-
-    function extractDriveId(url) {
-      const s = normalizeText(url);
-      if (!s) return "";
-      const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (m1) return m1[1];
-      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      return m2 ? m2[1] : "";
-    }
-
-    function resolveImageUrl(url) {
-      const s = normalizeText(url);
-      if (!s) return "";
-      const driveId = extractDriveId(s);
-      if (driveId) {
-        return `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cur = "", inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQ && next === '"') { cur += '"'; i++; continue; }
+        if (ch === '"') { inQ = !inQ; continue; }
+        if (ch === ',' && !inQ) { row.push(cur); cur = ""; continue; }
+        if ((ch === '\n' || ch === '\r') && !inQ) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cur); cur = "";
+          if (row.some(c => c.trim() !== "")) rows.push(row);
+          row = []; continue;
+        }
+        cur += ch;
       }
-      return s;
+      if (cur || row.length) { row.push(cur); rows.push(row); }
+      return rows;
     }
 
-    function formatPrice(raw) {
-      const clean = normalizeText(raw).replace(/[^\d.,]/g, "").replace(",", ".");
-      const num = Number(clean);
-      if (!raw || Number.isNaN(num) || num <= 0) return "Fiyat Sorunuz";
-      return new Intl.NumberFormat("tr-TR", {
-        style: "currency",
-        currency: "TRY",
-        maximumFractionDigits: 0
-      }).format(num);
+    function updateCart() {
+      document.getElementById("cartInfo").textContent = `Sepet: ${cart.length} ürün`;
     }
 
-    function parseGvizResponse(text) {
-      const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
-      if (!match) throw new Error("Tablo verisi okunamadı.");
-      return JSON.parse(match[1]);
-    }
+    document.getElementById("waBtn").addEventListener("click", () => {
+      if (!cart.length) return alert("Önce sepete ürün ekleyin.");
+      const lines = cart.map((x, i) => `${i + 1}. ${x.name} (${x.color || "-"}, Beden: ${x.size || "-"}) - ${x.price || ""} TL`);
+      const text = encodeURIComponent("Merhaba, vitrinden sipariş vermek istiyorum:\n" + lines.join("\n"));
+      window.open(`https://wa.me/${WA_PHONE}?text=${text}`, "_blank");
+    });
 
-    function loadSheet() {
-      return new Promise((resolve, reject) => {
-        const cbName = "gvizCb_" + Date.now();
-        const script = document.createElement("script");
-        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&tqx=responseHandler:${cbName}`;
+    async function loadProducts() {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
+      try {
+        const res = await fetch(CSV_URL, { signal: ctrl.signal, cache: "no-store" });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csv = await res.text();
+        if (csv.includes("<!DOCTYPE html>") || csv.includes("accounts.google.com")) {
+          throw new Error("Tablo CSV yerine giriş sayfası döndürdü.");
+        }
+        const rows = parseCSV(csv);
+        const headers = rows[0].map(h => h.trim().toLowerCase());
+        const idx = name => headers.findIndex(h => h.includes(name));
+        const iActive = idx("aktif"), iAna = idx("ana"), iAlt = idx("alt"), iGrup = idx("grup"),
+              iAd = idx("ürün adı") >= 0 ? idx("ürün adı") : idx("ad"),
+              iRenk = idx("renk"), iFiyat = idx("fiyat"), iBeden = idx("beden");
 
-        window[cbName] = (resp) => {
-          cleanup();
-          if (!resp || resp.status === "error") {
-            reject(new Error("E-tablo erişimi kapalı olabilir."));
-            return;
-          }
-          const rows = resp.table?.rows || [];
-          // 1. satır başlık, 2. satır kılavuz -> veriler 3. satırdan (index 2) başlar
-          const dataRows = rows.slice(2);
-          const products = dataRows.map((row, idx) => {
-            const c = row.c || [];
-            const val = (i) => normalizeText(c[i]?.v ?? "");
-            const aktif = normalizeKey(val(0));
-            const anaKategori = val(1);
-            const altKategori = val(2);
-            const grupAnahtar = val(3) || `Grup-${idx + 3}`;
-            const urunAdi = val(4) || grupAnahtar;
-            const renk = val(5);
-            const fiyatRaw = val(6);
-            const bedenNumara = val(7);
-            const stokDurumu = val(8);
-            const gorselRaw = val(9);
-            const ozellikNotu = val(10);
-            const siraNum = Number(val(11).replace(",", "."));
+        const items = rows.slice(1).filter(r => {
+          const act = (iActive >= 0 ? r[iActive] : "evet").trim().toLowerCase();
+          return act === "" || act === "evet" || act === "true" || act === "1";
+        });
 
-            return {
-              id: `row-${idx + 3}`,
-              aktif,
-              anaKategori,
-              altKategori,
-              grupAnahtar,
-              urunAdi,
-              renk,
-              fiyatRaw,
-              fiyatText: formatPrice(fiyatRaw),
-              bedenler: bedenNumara
-                ? bedenNumara.split(",").map((x) => x.trim()).filter(Boolean)
-                : [],
-              stokDurumu,
-              gorsel: resolveImageUrl(gorselRaw),
-              ozellikNotu,
-              sira: Number.isFinite(siraNum) && siraNum > 0 ? siraNum : 999999,
-              rowIndex: idx + 3
-            };
-          }).filter((p) =>
-            p.aktif === "evet" &&
-            p.anaKategori !== "" &&
-            p.altKategori !== "" &&
-            p.gorsel !== ""
-          );
-
-          resolve(products);
-        };
-
-        function cleanup() {
-          delete window[cbName];
-          script.remove();
+        if (!items.length) {
+          box.textContent = "Aktif ürün bulunamadı.";
+          statusEl.textContent = "0 ürün";
+          return;
         }
 
-        script.onerror = () => {
-          cleanup();
-          reject(new Error("E-tablo bağlantısı kurulamadı."));
-        };
-        script.src = url;
-        document.body.appendChild(script);
-      });
-    }
+        grid.innerHTML = "";
+        items.forEach(r => {
+          const name = (r[iAd] || "Ürün").trim();
+          const color = (r[iRenk] || "").trim();
+          const price = (r[iFiyat] || "").trim();
+          const group = (r[iGrup] || "").trim();
+          const cat = [r[iAna], r[iAlt]].filter(Boolean).join(" / ");
+          const sizes = (r[iBeden] || "").split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
 
-    function renderTabs() {
-      const mains = ["Tümü", ...new Set(state.products.map((p) => p.anaKategori))];
-      if (!mains.includes(state.mainCat)) state.mainCat = "Tümü";
-
-      const mainTabsEl = document.getElementById("mainTabs");
-      mainTabsEl.innerHTML = mains.map((m) => `
-        <button class="tab ${state.mainCat === m ? "active" : ""}" data-main="${m}" type="button">${m}</button>
-      `).join("");
-
-      mainTabsEl.querySelectorAll(".tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.mainCat = btn.dataset.main;
-          state.subCat = "Tümü";
-          render();
-        });
-      });
-
-      const scoped = state.mainCat === "Tümü"
-        ? state.products
-        : state.products.filter((p) => p.anaKategori === state.mainCat);
-      const subs = ["Tümü", ...new Set(scoped.map((p) => p.altKategori))];
-      if (!subs.includes(state.subCat)) state.subCat = "Tümü";
-
-      const subTabsEl = document.getElementById("subTabs");
-      subTabsEl.innerHTML = subs.map((s) => `
-        <button class="subtab ${state.subCat === s ? "active" : ""}" data-sub="${s}" type="button">${s}</button>
-      `).join("");
-
-      subTabsEl.querySelectorAll(".subtab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.subCat = btn.dataset.sub;
-          renderCatalog();
-        });
-      });
-    }
-
-    function renderCatalog() {
-      const app = document.getElementById("app");
-      const filtered = state.products.filter((p) => {
-        const okMain = state.mainCat === "Tümü" || p.anaKategori === state.mainCat;
-        const okSub = state.subCat === "Tümü" || p.altKategori === state.subCat;
-        return okMain && okSub;
-      });
-
-      if (!filtered.length) {
-        app.innerHTML = `<div class="status">Bu kategoride gösterilecek aktif ürün bulunamadı.</div>`;
-        return;
-      }
-
-      const groups = new Map();
-      for (const p of filtered) {
-        const key = normalizeKey(p.grupAnahtar);
-        if (!groups.has(key)) {
-          groups.set(key, { title: p.grupAnahtar, items: [] });
-        }
-        groups.get(key).items.push(p);
-      }
-
-      const html = [...groups.values()].map((group) => {
-        const items = [...group.items].sort((a, b) => a.sira - b.sira || a.rowIndex - b.rowIndex);
-        const cardsHtml = items.map((p) => {
-          const selectedSize = state.selectedSizes[p.id] || p.bedenler[0] || "";
-          const sizesHtml = p.bedenler.length
-            ? `<div class="sizes">${p.bedenler.map((sz) => `
-                <button class="size-btn ${selectedSize === sz ? "selected" : ""}"
-                        data-id="${p.id}" data-size="${sz}" type="button">${sz}</button>
-              `).join("")}</div>`
-            : "";
-
-          const metaParts = [p.renk, p.ozellikNotu].filter(Boolean);
-          return `
-            <article class="card">
-              <div class="thumb-wrap">
-                ${p.stokDurumu ? `<span class="badge">${p.stokDurumu}</span>` : ""}
-                <img src="${p.gorsel}" alt="${p.urunAdi}" loading="lazy"
-                     onerror="this.closest('.card').style.display='none';" />
-              </div>
-              <div class="card-body">
-                <div class="title">${p.urunAdi}</div>
-                ${metaParts.length ? `<div class="meta">${metaParts.join(" • ")}</div>` : ""}
-                <div class="price">${p.fiyatText}</div>
-                ${sizesHtml}
-                <button class="add-btn" data-id="${p.id}" type="button">Sepete Ekle</button>
-              </div>
-            </article>
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <div class="meta">${cat || group}</div>
+            <strong>${name}</strong>
+            <div class="meta">${color ? "Renk: " + color : ""}</div>
+            <div class="price">${price ? price + " TL" : ""}</div>
+            <div class="sizes"></div>
+            <button class="btn" type="button">Sepete Ekle</button>
           `;
-        }).join("");
-
-        return `
-          <section class="group-section">
-            <h2 class="group-title">
-              <span>${group.title}</span>
-              <small>${items.length} seçenek</small>
-            </h2>
-            <div class="rail">${cardsHtml}</div>
-          </section>
-        `;
-      }).join("");
-
-      app.innerHTML = html;
-
-      app.querySelectorAll(".size-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.selectedSizes[btn.dataset.id] = btn.dataset.size;
-          renderCatalog();
+          let selectedSize = sizes[0] || "";
+          const szWrap = card.querySelector(".sizes");
+          sizes.forEach((sz, idxS) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "sz" + (idxS === 0 ? " active" : "");
+            b.textContent = sz;
+            b.onclick = () => {
+              selectedSize = sz;
+              szWrap.querySelectorAll(".sz").forEach(el => el.classList.remove("active"));
+              b.classList.add("active");
+            };
+            szWrap.appendChild(b);
+          });
+          card.querySelector("button.btn").onclick = () => {
+            cart.push({ name, color, price, size: selectedSize });
+            updateCart();
+          };
+          grid.appendChild(card);
         });
-      });
 
-      app.querySelectorAll(".add-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const prod = state.products.find((x) => x.id === btn.dataset.id);
-          if (!prod) return;
-          const size = state.selectedSizes[prod.id] || prod.bedenler[0] || "Standart";
-          addToCart(prod, size);
-        });
-      });
-    }
-
-    function addToCart(prod, size) {
-      const existing = state.cart.find((item) => item.id === prod.id && item.size === size);
-      if (existing) {
-        existing.qty += 1;
-      } else {
-        state.cart.push({
-          id: prod.id,
-          grup: prod.grupAnahtar,
-          name: prod.urunAdi,
-          color: prod.renk,
-          priceText: prod.fiyatText,
-          size,
-          qty: 1
-        });
+        box.style.display = "none";
+        grid.style.display = "grid";
+        statusEl.textContent = `${items.length} ürün`;
+      } catch (err) {
+        clearTimeout(timer);
+        box.className = "msg err";
+        box.textContent = `Tablo okunamadı: ${err.name === "AbortError" ? "Zaman aşımı" : err.message}`;
+        statusEl.textContent = "Hata";
       }
-      renderCart();
     }
 
-    function renderCart() {
-      const totalQty = state.cart.reduce((sum, x) => sum + x.qty, 0);
+    loadProducts();
+  </script>
+</body>
+</html>
