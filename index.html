@@ -81,7 +81,7 @@
         <input
           id="searchInput"
           type="search"
-          placeholder="Ürün kodu, adı veya renk ara (ör: KRZ 01, Siyah)..."
+          placeholder="Ürün kodu, adı veya renk ara (ör: KRZ 04, Kahve)..."
           class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-slate-300 focus:outline-none text-sm text-slate-800 placeholder-slate-400 transition"
         />
       </div>
@@ -206,7 +206,15 @@
     const SHEET_ID = '1eeYtHP2oej6tXGDQnA7stPe7F8sv7Ap2rD3FZCrqAoc';
     const DEFAULT_IMAGE_ID = '1tPPg533hKoir9zRj0NHn2MEcUlbNdyPI';
     const WHATSAPP_NUMBER = '905014721952';
-    const CATEGORIES = ['Tümü', 'Erkek', 'Kadın', 'Çocuk', 'Unisex', 'Yaşlı'];
+    const CATEGORIES = [
+      'Tümü',
+      'Erkek',
+      'Kadın',
+      'Unisex',
+      'Çocuk',
+      'Anne Ayakkabısı',
+      'Dede Ayakkabısı'
+    ];
 
     const buildSheetCsvUrl = () => {
       const origin = ['ht', 'tps://', 'docs.', 'google.', 'com'].join('');
@@ -260,11 +268,12 @@
     const formatCategory = (raw) => {
       const n = normalizeText(raw);
       if (!n) return '';
+      if (n.includes('dede')) return 'Dede Ayakkabısı';
+      if (n.includes('anne') || n.includes('yasli')) return 'Anne Ayakkabısı';
+      if (n.includes('unisex')) return 'Unisex';
       if (n.includes('erkek')) return 'Erkek';
       if (n.includes('kadin')) return 'Kadın';
       if (n.includes('cocuk')) return 'Çocuk';
-      if (n.includes('unisex')) return 'Unisex';
-      if (n.includes('yasli')) return 'Yaşlı';
       return raw.trim();
     };
 
@@ -286,9 +295,9 @@
 
     let products = [...DEFAULT_PRODUCTS];
     let activeCategory = 'Tümü';
-    let selectedVariants = {}; // { [kod]: variantIndex }
-    let selectedSizes = {};    // { [kod]: '40' }
-    let cart = [];             // { key, kod, ad, renk, fiyat, numara, adet }
+    let selectedVariants = {};
+    let selectedSizes = {};
+    let cart = [];
     let toastTimer = null;
 
     const formatPrice = (num) => `${(Number(num) || 0).toLocaleString('tr-TR')} TL`;
@@ -383,51 +392,63 @@
       const colRenk1 = findCol((h) => h === 'renk', 6);
 
       const extraCols = [2, 3, 4, 5, 6].map((n) => {
-        const base = 7 + (n - 2) * 3; // H=7, K=10, N=13, Q=16, T=19
+        const base = 7 + (n - 2) * 3;
         return {
-          num: findCol((h) => h.includes('numara') && h.includes(String(n)), base),
-          img: findCol((h) => (h.includes('gorsel') || h.includes('resim')) && h.includes(String(n)), base + 1),
-          renk: findCol((h) => h.includes('renk') && h.includes(String(n)), base + 2)
+          num: findCol((h) => h.includes('numara') && h.endsWith(String(n)), base),
+          img: findCol((h) => (h.includes('gorsel') || h.includes('resim')) && h.endsWith(String(n)), base + 1),
+          renk: findCol((h) => h.includes('renk') && h.endsWith(String(n)), base + 2)
         };
       });
 
-      const parsedList = [];
+      const mergedByCode = new Map();
+
       for (let r = 1; r < rows.length; r++) {
         const row = rows[r];
         const kod = (row[colKod] || '').trim();
         const ad = (row[colAd] || '').trim();
         if (!kod && !ad) continue;
 
-        const variants = [];
-        const v1 = {
-          renk: (row[colRenk1] || '').trim() || 'Standart',
-          numaralar: parseSizes(row[colNum1]),
-          gorselUrl: resolveImageUrl(row[colImg1])
-        };
-        variants.push(v1);
+        const cleanCode = kod || `URN ${r}`;
+        const rowVariants = [
+          {
+            renk: (row[colRenk1] || '').trim() || 'Standart',
+            numaralar: parseSizes(row[colNum1]),
+            gorselUrl: resolveImageUrl(row[colImg1])
+          }
+        ];
 
         extraCols.forEach((c) => {
           const numRaw = (row[c.num] || '').trim();
           const imgRaw = (row[c.img] || '').trim();
           const renkRaw = (row[c.renk] || '').trim();
           if (numRaw || imgRaw || renkRaw) {
-            variants.push({
-              renk: renkRaw || `Renk ${variants.length + 1}`,
+            rowVariants.push({
+              renk: renkRaw || `Renk ${rowVariants.length + 1}`,
               numaralar: parseSizes(numRaw),
               gorselUrl: resolveImageUrl(imgRaw)
             });
           }
         });
 
-        parsedList.push({
-          kod: kod || `URN ${r}`,
-          ad: ad || 'Ürün',
-          fiyat: parsePrice(row[colFiyat]),
-          kategori: formatCategory(row[colKategori] || ''),
-          variants
-        });
+        const kategori = formatCategory(row[colKategori] || '');
+        const fiyat = parsePrice(row[colFiyat]);
+
+        if (mergedByCode.has(cleanCode)) {
+          const existing = mergedByCode.get(cleanCode);
+          existing.variants.push(...rowVariants);
+          if (!existing.kategori && kategori) existing.kategori = kategori;
+        } else {
+          mergedByCode.set(cleanCode, {
+            kod: cleanCode,
+            ad: ad || 'Ürün',
+            fiyat,
+            kategori,
+            variants: rowVariants
+          });
+        }
       }
-      return parsedList;
+
+      return Array.from(mergedByCode.values());
     };
 
     const renderCategoryBar = () => {
@@ -497,7 +518,6 @@
         const card = document.createElement('article');
         card.className = 'bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm flex flex-col';
 
-        // Görsel Alanı
         const imgWrap = document.createElement('div');
         imgWrap.className = 'relative aspect-[4/5] w-full bg-slate-100 overflow-hidden';
 
@@ -532,7 +552,6 @@
         imgWrap.appendChild(badge);
         if (catBadge) imgWrap.appendChild(catBadge);
 
-        // Kart İçerik Alanı
         const body = document.createElement('div');
         body.className = 'p-4 flex-1 flex flex-col';
 
@@ -547,8 +566,8 @@
         body.appendChild(title);
         body.appendChild(price);
 
-        // Renk Seçimi
-        if (product.variants.length > 1 || (activeVariant && activeVariant.renk && activeVariant.renk !== 'Standart')) {
+        // Renk Seçimi (Yan yana butonlar)
+        if (product.variants.length > 0) {
           const colorLabel = document.createElement('p');
           colorLabel.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-3 mb-1.5';
           colorLabel.textContent = `Renk: ${activeVariant.renk}`;
@@ -563,8 +582,8 @@
               cBtn.type = 'button';
               cBtn.textContent = v.renk;
               cBtn.className = isSelected
-                ? 'px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold border border-slate-900 transition'
-                : 'px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200 transition';
+                ? 'px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold border border-slate-900 transition'
+                : 'px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200 transition';
               cBtn.addEventListener('click', () => {
                 selectedVariants[product.kod] = idx;
                 delete selectedSizes[product.kod];
@@ -576,7 +595,6 @@
           }
         }
 
-        // Numara Seçimi
         const sizes = activeVariant ? activeVariant.numaralar : [];
         const sizeLabel = document.createElement('p');
         sizeLabel.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-3 mb-1.5';
@@ -600,7 +618,6 @@
           sizeContainer.appendChild(btn);
         });
 
-        // Sepete Ekle Butonu
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         const needsSize = sizes.length > 0 && !selectedSizes[product.kod];
