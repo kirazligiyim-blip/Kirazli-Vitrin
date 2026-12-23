@@ -63,6 +63,7 @@
       max-width: 1240px;
       margin: 0 auto;
       padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
     }
     .tabs::-webkit-scrollbar, .subtabs::-webkit-scrollbar, .filters::-webkit-scrollbar { display: none; }
     .subtabs { margin-top: 6px; }
@@ -126,6 +127,7 @@
       gap: 12px;
       overflow-x: auto;
       padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
     }
     @media (min-width: 900px) {
       .row-strip {
@@ -185,7 +187,7 @@
       border-color: var(--ink);
     }
     .opt-btn.sold-out {
-      opacity: 0.38;
+      opacity: 0.35;
       text-decoration: line-through;
       cursor: not-allowed;
       background: #f4f4f4;
@@ -259,7 +261,7 @@
   <header>
     <div class="top-bar">
       <div class="brand">Kirazlı Ayakkabı ve Giyim <small>Ataşehir • WhatsApp Sipariş Vitrini</small></div>
-      <button class="cart-btn" id="openCartBtn">Sepet (<span id="cartCount">0</span>)</button>
+      <button type="button" class="cart-btn" id="openCartBtn">Sepet (<span id="cartCount">0</span>)</button>
     </div>
     <div class="tabs" id="mainTabs"></div>
     <div class="subtabs" id="subTabs"></div>
@@ -278,7 +280,7 @@
     <div class="drawer">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>Sepetim</strong>
-        <button id="closeCartBtn" style="border:0;background:none;font-size:18px;cursor:pointer;">✕</button>
+        <button type="button" id="closeCartBtn" style="border:0;background:none;font-size:18px;cursor:pointer;">✕</button>
       </div>
       <div id="cartItems" style="display:flex;flex-direction:column;gap:8px;"></div>
       <div>
@@ -286,7 +288,7 @@
         <textarea id="orderNote" rows="2" placeholder="Teslimat veya okul notu..."></textarea>
       </div>
       <div id="cartTotal" style="font-weight:700;font-size:15px;">Toplam: 0 ₺</div>
-      <button class="wa-btn" id="sendWaBtn">WhatsApp ile Sipariş Gönder</button>
+      <button type="button" class="wa-btn" id="sendWaBtn">WhatsApp ile Sipariş Gönder</button>
     </div>
   </div>
 
@@ -311,6 +313,11 @@
 
     const norm = (v) => String(v ?? "").trim();
     const normLower = (v) => norm(v).toLocaleLowerCase("tr");
+    const escAttr = (v) => String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
 
     function extractDriveId(url) {
       const s = norm(url);
@@ -319,6 +326,8 @@
       if (m1) return m1[1];
       const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (m2) return m2[1];
+      const m3 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (m3) return m3[1];
       if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return s;
       return "";
     }
@@ -326,10 +335,23 @@
     function driveSrc(url, attempt = 0) {
       const id = extractDriveId(url);
       if (!id) return norm(url);
-      return attempt === 0
-        ? `https://lh3.googleusercontent.com/d/${id}=w1000`
-        : `https://drive.google.com/uc?export=view&id=${id}`;
+      if (attempt === 0) return `https://drive.google.com/thumbnail?id=${id}&sz=w1000`;
+      if (attempt === 1) return `https://lh3.googleusercontent.com/d/${id}=w1000`;
+      return `https://drive.google.com/uc?export=view&id=${id}`;
     }
+
+    window.handleDriveImgError = (img) => {
+      const step = Number(img.dataset.retryStep || "0");
+      const raw = decodeURIComponent(img.dataset.imgRaw || "");
+      if (step < 2) {
+        img.dataset.retryStep = String(step + 1);
+        img.src = driveSrc(raw, step + 1);
+      } else {
+        const span = document.createElement("span");
+        span.textContent = "Görsel yüklenemedi";
+        img.replaceWith(span);
+      }
+    };
 
     function parsePrice(raw) {
       const s = norm(raw);
@@ -362,20 +384,28 @@
     function loadSheetJSONP() {
       return new Promise((resolve, reject) => {
         const cbName = "__gv_cb_" + Date.now();
+        let script = null;
+        let timer = null;
+        function cleanup() {
+          if (timer) clearTimeout(timer);
+          delete window[cbName];
+          if (script && script.parentNode) script.remove();
+        }
         window[cbName] = (resp) => {
           cleanup();
           if (!resp || !resp.table) return reject(new Error("E-tablo verisi okunamadı."));
           const rows = resp.table.rows || [];
-          // İlk satır başlık, 2. satır kılavuz -> slice(2)
-          const dataRows = rows.slice(2);
+          const firstCell = normLower(rows[0]?.c?.[0]?.v ?? rows[0]?.c?.[0]?.f ?? "");
+          const startIdx = firstCell === "aktif" ? 2 : 1;
+          const dataRows = rows.slice(startIdx);
           const items = dataRows.map((r, idx) => {
-            const c = (i) => (r.c && r.c[i] ? (r.c[i].f ?? r.c[i].v ?? "") : "");
+            const c = (i) => (r && r.c && r.c[i] ? (r.c[i].f ?? r.c[i].v ?? "") : "");
             return {
-              id: `row_${idx + 3}`,
+              id: `row_${idx + startIdx + 1}`,
               aktif: norm(c(0)),
               mainCat: norm(c(1)),
               subCat: norm(c(2)),
-              groupKey: norm(c(3)) || norm(c(4)) || `Grup-${idx + 3}`,
+              groupKey: norm(c(3)) || norm(c(4)) || `Grup-${idx + startIdx + 1}`,
               name: norm(c(4)) || "Ürün",
               colorRaw: norm(c(5)),
               priceRaw: norm(c(6)),
@@ -388,14 +418,9 @@
           });
           resolve(items);
         };
-        const script = document.createElement("script");
+        script = document.createElement("script");
         script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&tqx=responseHandler:${cbName}`;
-        const timer = setTimeout(() => { cleanup(); reject(new Error("E-tablo bağlantısı zaman aşımına uğradı.")); }, 12000);
-        function cleanup() {
-          clearTimeout(timer);
-          delete window[cbName];
-          script.remove();
-        }
+        timer = setTimeout(() => { cleanup(); reject(new Error("E-tablo bağlantısı zaman aşımına uğradı.")); }, 12000);
         script.onerror = () => { cleanup(); reject(new Error("E-tablo erişilemedi. Paylaşım ayarını kontrol edin.")); };
         document.body.appendChild(script);
       });
@@ -410,7 +435,7 @@
     function renderTabs() {
       const mainEl = document.getElementById("mainTabs");
       mainEl.innerHTML = MAIN_CATS.map((cat) =>
-        `<button class="tab ${cat === activeMain ? "active" : ""}" data-main="${cat}">${cat}</button>`
+        `<button type="button" class="tab ${cat === activeMain ? "active" : ""}" data-main="${escAttr(cat)}">${escAttr(cat)}</button>`
       ).join("");
       mainEl.querySelectorAll(".tab").forEach((btn) => {
         btn.onclick = () => {
@@ -435,7 +460,7 @@
           if (s && !merged.some((m) => normLower(m) === normLower(s))) merged.push(s);
         });
         subEl.innerHTML = merged.map((sub) =>
-          `<button class="subtab ${normLower(sub) === normLower(activeSub) ? "active" : ""}" data-sub="${sub}">${sub}</button>`
+          `<button type="button" class="subtab ${normLower(sub) === normLower(activeSub) ? "active" : ""}" data-sub="${escAttr(sub)}">${escAttr(sub)}</button>`
         ).join("");
         subEl.querySelectorAll(".subtab").forEach((btn) => {
           btn.onclick = () => {
@@ -449,7 +474,7 @@
       const notes = ["Tümü", ...new Set(products.map((p) => p.note).filter(Boolean))];
       const noteEl = document.getElementById("noteChips");
       noteEl.innerHTML = notes.map((n) =>
-        `<button class="chip ${normLower(n) === normLower(activeNote) ? "active" : ""}" data-note="${n}">${n}</button>`
+        `<button type="button" class="chip ${normLower(n) === normLower(activeNote) ? "active" : ""}" data-note="${escAttr(n)}">${escAttr(n)}</button>`
       ).join("");
       noteEl.querySelectorAll(".chip").forEach((btn) => {
         btn.onclick = () => {
@@ -495,24 +520,25 @@
           const defaultSize = sizes.find((s) => !s.soldOut)?.label || "";
 
           return `
-            <div class="card" data-id="${item.id}" data-selected-color="${defaultColor}" data-selected-size="${defaultSize}">
+            <div class="card" data-id="${escAttr(item.id)}" data-selected-color="${escAttr(defaultColor)}" data-selected-size="${escAttr(defaultSize)}">
               <div class="img-box">
-                <img src="${driveSrc(item.imageRaw, 0)}" alt="${item.name}" loading="lazy"
-                  onerror="if(!this.dataset.retry){this.dataset.retry='1';this.src='${driveSrc(item.imageRaw, 1)}';}else{this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Görsel yüklenemedi'}));}" />
+                <img src="${escAttr(driveSrc(item.imageRaw, 0))}" alt="${escAttr(item.name)}" decoding="async"
+                  data-img-raw="${encodeURIComponent(item.imageRaw)}"
+                  onerror="handleDriveImgError(this)" />
               </div>
-              ${item.note ? `<span class="badge">${item.note}</span>` : ""}
-              <div class="prod-title">${item.name}</div>
-              <div class="price">${price.label}</div>
+              ${item.note ? `<span class="badge">${escAttr(item.note)}</span>` : ""}
+              <div class="prod-title">${escAttr(item.name)}</div>
+              <div class="price">${escAttr(price.label)}</div>
               ${colors.length ? `
                 <div class="opts" data-kind="color">
                   ${colors.map((c) =>
-                    `<button type="button" class="opt-btn ${c.soldOut ? "sold-out" : (c.label === defaultColor ? "selected" : "")}" ${c.soldOut ? "disabled" : ""} data-val="${c.label}">${c.raw}</button>`
+                    `<button type="button" class="opt-btn ${c.soldOut ? "sold-out" : (c.label === defaultColor ? "selected" : "")}" ${c.soldOut ? "disabled" : ""} data-val="${escAttr(c.label)}">${escAttr(c.raw)}</button>`
                   ).join("")}
                 </div>` : ""}
               ${sizes.length ? `
                 <div class="opts" data-kind="size">
                   ${sizes.map((s) =>
-                    `<button type="button" class="opt-btn ${s.soldOut ? "sold-out" : (s.label === defaultSize ? "selected" : "")}" ${s.soldOut ? "disabled" : ""} data-val="${s.label}">${s.raw}</button>`
+                    `<button type="button" class="opt-btn ${s.soldOut ? "sold-out" : (s.label === defaultSize ? "selected" : "")}" ${s.soldOut ? "disabled" : ""} data-val="${escAttr(s.label)}">${escAttr(s.raw)}</button>`
                   ).join("")}
                 </div>` : ""}
               <button type="button" class="add-btn">Sepete Ekle</button>
@@ -523,8 +549,8 @@
         return `
           <section class="group-block">
             <div class="group-header">
-              <div class="group-title">${gKey}</div>
-              <div class="group-meta">${items[0].mainCat} • ${items[0].subCat}</div>
+              <div class="group-title">${escAttr(gKey)}</div>
+              <div class="group-meta">${escAttr(items[0].mainCat)} • ${escAttr(items[0].subCat)}</div>
             </div>
             <div class="row-strip">${cardsHtml}</div>
           </section>
@@ -580,13 +606,13 @@
       wrap.innerHTML = cart.map((c, i) => `
         <div class="cart-item">
           <div>
-            <div style="font-weight:600;font-size:13px;">${c.name}</div>
-            <div style="font-size:12px;color:var(--muted);">Renk: ${c.color} • Beden/No: ${c.size} • ${c.priceLabel}</div>
+            <div style="font-weight:600;font-size:13px;">${escAttr(c.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">Renk: ${escAttr(c.color)} • Beden/No: ${escAttr(c.size)} • ${escAttr(c.priceLabel)}</div>
           </div>
           <div class="qty-box">
-            <button onclick="changeQty(${i}, -1)">-</button>
+            <button type="button" onclick="changeQty(${i}, -1)">-</button>
             <span>${c.qty}</span>
-            <button onclick="changeQty(${i}, 1)">+</button>
+            <button type="button" onclick="changeQty(${i}, 1)">+</button>
           </div>
         </div>
       `).join("");
