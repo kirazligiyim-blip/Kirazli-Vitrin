@@ -112,7 +112,12 @@ const WHATSAPP_PHONE = "905014721952";
 const SHOE_SUBS = ["Tümü","Erkek","Kadın","Çocuk","Unisex","Anne","Dede","Battal","Krampon","Halı Saha","Terlik"];
 const APPAREL_SUBS = ["Okul Kıyafetleri","İç Giyim","Aksesuar"];
 
-const normTR = (v) => String(v || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
+const normTR = (v) => String(v || "")
+  .replace(/\s+/g, " ")
+  .trim()
+  .replace(/İ/g, "i")
+  .replace(/I/g, "ı")
+  .toLowerCase();
 
 function parseCSV_RFC4180(text) {
   const rows = [];
@@ -286,23 +291,19 @@ function renderTabs() {
   subEl.querySelectorAll("button").forEach(b => b.onclick = () => { state.sub = b.dataset.sub; state.school = "Tümü"; render(); });
 }
 
-function matchesFilter(item) {
+function matchesSubCategory(item) {
   if (normTR(item.mainCat) !== normTR(state.main)) return false;
   const subNorm = normTR(state.sub);
   if (state.main === "Ayakkabı" && subNorm === "tümü") return true;
   const tags = item.subCat.split(",").map(t => normTR(t)).filter(Boolean);
-  if (!tags.includes(subNorm)) return false;
-  if (normTR(state.main) === "giyim" && subNorm === "okul kıyafetleri" && state.school !== "Tümü") {
-    return normTR(item.school) === normTR(state.school);
-  }
-  return true;
+  return tags.includes(subNorm);
 }
 
-function renderSchoolTabs(filteredItems) {
+function renderSchoolTabs(baseFiltered) {
   const el = document.getElementById("schoolTabs");
   const isSchool = normTR(state.main) === "giyim" && normTR(state.sub) === "okul kıyafetleri";
   if (!isSchool) { el.style.display = "none"; el.innerHTML = ""; return; }
-  const schools = ["Tümü", ...new Set(filteredItems.map(i => i.school).filter(Boolean))];
+  const schools = ["Tümü", ...new Set(baseFiltered.map(i => i.school).filter(Boolean))];
   if (!schools.includes(state.school)) state.school = "Tümü";
   el.style.display = "flex";
   el.innerHTML = schools.map(sc => `<button class="tab ${state.school === sc ? "active" : ""}" type="button" data-sc="${sc}">${sc}</button>`).join("");
@@ -329,15 +330,13 @@ function attachImageFallback(imgEl, candidates) {
 
 function renderCatalog() {
   renderTabs();
-  const baseFiltered = state.items.filter(item => {
-    if (normTR(item.mainCat) !== normTR(state.main)) return false;
-    const subNorm = normTR(state.sub);
-    if (state.main === "Ayakkabı" && subNorm === "tümü") return true;
-    const tags = item.subCat.split(",").map(t => normTR(t)).filter(Boolean);
-    return tags.includes(subNorm);
-  });
+  const baseFiltered = state.items.filter(matchesSubCategory);
   renderSchoolTabs(baseFiltered);
-  const finalItems = baseFiltered.filter(matchesFilter);
+
+  const isSchool = normTR(state.main) === "giyim" && normTR(state.sub) === "okul kıyafetleri";
+  const finalItems = (isSchool && state.school !== "Tümü")
+    ? baseFiltered.filter(i => normTR(i.school) === normTR(state.school))
+    : baseFiltered;
 
   const groupsMap = new Map();
   for (const item of finalItems) {
